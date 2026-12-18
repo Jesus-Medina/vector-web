@@ -437,9 +437,9 @@
       if (vsFollowupQ) vsFollowupQ.textContent = v.q;
       if (vsFollowupA) vsFollowupA.innerHTML = v.a;
     } else if (actionName === 'photo') {
-      if (vsFollowupTag) vsFollowupTag.textContent = 'MODO CÁMARA · ESTUDIO AUTORIZADO';
-      if (vsFollowupQ) vsFollowupQ.textContent = 'Sensor trasero listo para capturar enunciado.';
-      if (vsFollowupA) vsFollowupA.innerHTML = 'Ejemplo de física disponible en <strong>Asistencia visual &darr;</strong>';
+      if (vsFollowupTag) vsFollowupTag.textContent = 'CÁMARA INTEGRADA';
+      if (vsFollowupQ) vsFollowupQ.textContent = 'Lista para capturar una ecuación o enunciado.';
+      if (vsFollowupA) vsFollowupA.innerHTML = 'Sin transcribir. Mira el ejemplo en <strong>Una fotografía &darr;</strong>';
     } else if (actionName === 'options') {
       if (vsFollowupTag) vsFollowupTag.textContent = 'OPCIONES DE RESPUESTA';
       if (vsFollowupQ) vsFollowupQ.textContent = '• Guardar en Notas   • Copiar pH = 1,60';
@@ -744,7 +744,7 @@
         // Ignore storage restrictions
       }
 
-      waitlistFeedback.textContent = `Registro confirmado en este navegador (${email}). Publicaremos hitos reales de ingeniería y disponibilidad de VEC-01 desde Deep Field Labs.`;
+      waitlistFeedback.textContent = `¡Listo! Guardamos ${email} en este navegador para avisarte de novedades y acceso anticipado a VECTOR VEC-01.`;
       waitlistFeedback.classList.add('is-success');
       waitlistEmail.value = '';
     });
