@@ -602,6 +602,22 @@ input:focus-visible {
   color: #fff;
 }
 
+.chatgpt-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34em;
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+
+.chatgpt-mark {
+  width: 1.02em;
+  height: 1.02em;
+  flex-shrink: 0;
+  object-fit: contain;
+  transform: translateY(-0.03em);
+}
+
 .hl-icon {
   width: 26px;
   height: 26px;
