@@ -1,6 +1,6 @@
 /* ==========================================================================
-   VECTOR (VEC-01) — Deep Field Labs
-   Scroll-driven hardware storytelling, dynamic OLED UI & interactive graphing
+   VECTOR VEC-01 — Deep Field Labs
+   Commercial Scroll-Driven Storytelling & Interactive Hardware Demos
    ========================================================================== */
 
 (function () {
@@ -57,42 +57,50 @@
   }
 
   /* ------------------------------------------------------------------------
-     2. Hero & Editorial Scroll Reveals (GSAP)
+     2. Hero Dual-Device Entrance & Editorial Reveals (GSAP)
      ------------------------------------------------------------------------ */
   if (hasGSAP && !reducedMotion) {
     const gsap = window.gsap;
 
-    // Cinematic Hero entrance
     gsap.from('.reveal-hero', {
-      y: 22,
+      y: 20,
       opacity: 0,
-      duration: 0.9,
-      stagger: 0.09,
+      duration: 0.85,
+      stagger: 0.08,
       ease: 'power3.out',
       clearProps: 'transform,opacity',
     });
 
     gsap.from('.vector-rule', {
       scaleX: 0,
-      duration: 0.95,
-      delay: 0.25,
+      duration: 0.9,
+      delay: 0.22,
       ease: 'power3.out',
       clearProps: 'transform',
     });
 
-    gsap.from('#heroDevice', {
-      y: 32,
+    gsap.from('#heroUnitSci', {
+      y: 34,
+      opacity: 0,
+      duration: 1.05,
+      delay: 0.14,
+      ease: 'power3.out',
+      clearProps: 'opacity',
+    });
+
+    gsap.from('#heroUnitAi', {
+      y: 44,
       opacity: 0,
       scale: 0.96,
       duration: 1.15,
-      delay: 0.12,
+      delay: 0.22,
       ease: 'power3.out',
       clearProps: 'opacity,scale',
     });
 
-    // Subtle Hero parallax on scroll away
-    gsap.to('#heroDevice', {
-      y: -44,
+    // Subtle dual-depth parallax leaving Hero
+    gsap.to('#heroUnitSci', {
+      y: -26,
       ease: 'none',
       scrollTrigger: {
         trigger: '#hero',
@@ -102,12 +110,22 @@
       },
     });
 
-    // Editorial reveal-up blocks
+    gsap.to('#heroUnitAi', {
+      y: -52,
+      ease: 'none',
+      scrollTrigger: {
+        trigger: '#hero',
+        start: 'top top',
+        end: 'bottom top',
+        scrub: true,
+      },
+    });
+
     gsap.utils.toArray('.reveal-up').forEach((el) => {
       gsap.from(el, {
-        y: 28,
+        y: 26,
         opacity: 0,
-        duration: 0.8,
+        duration: 0.78,
         ease: 'power2.out',
         clearProps: 'transform,opacity',
         scrollTrigger: {
@@ -118,7 +136,6 @@
       });
     });
 
-    // Moderate parallax on keyboard macro
     gsap.utils.toArray('.parallax-img').forEach((img) => {
       gsap.fromTo(
         img,
@@ -138,7 +155,76 @@
   }
 
   /* ------------------------------------------------------------------------
-     3. Dos Modos. Un Dispositivo. — Scroll-Synced Mode Transition
+     3. Section 2: Animated Capture -> Process -> Solve Choreography (#captura)
+     ------------------------------------------------------------------------ */
+  const captureTrack = document.getElementById('captura');
+  const capImgs = [
+    document.getElementById('capImg0'),
+    document.getElementById('capImg1'),
+    document.getElementById('capImg2'),
+  ];
+  const capScanline = document.getElementById('capScanline');
+  const capSteps = Array.from(document.querySelectorAll('#captureStepsList .capture-step'));
+  const capJumpBtns = Array.from(document.querySelectorAll('[data-cap-jump]'));
+  const capProgressFill = document.getElementById('captureProgressFill');
+  const capPhaseLabel = document.getElementById('capturePhaseLabel');
+
+  const capPhaseLabels = ['01 · CAPTURA', '02 · PROCESA', '03 · RESUELVE'];
+  let activeCapStep = -1;
+
+  function applyCaptureStep(stepIndex, progressFraction) {
+    const idx = clamp(stepIndex, 0, 2);
+    if (idx !== activeCapStep) {
+      activeCapStep = idx;
+      capImgs.forEach((img, i) => {
+        if (img) img.classList.toggle('is-visible', i === idx);
+      });
+      capSteps.forEach((li, i) => li.classList.toggle('is-active', i === idx));
+      if (capScanline) capScanline.classList.toggle('is-scanning', idx === 1);
+      if (capPhaseLabel) capPhaseLabel.textContent = capPhaseLabels[idx];
+    }
+    if (capProgressFill && typeof progressFraction === 'number') {
+      capProgressFill.style.width = `${(clamp(progressFraction) * 100).toFixed(1)}%`;
+    }
+  }
+
+  function applyCaptureProgress(p) {
+    const t = clamp(p);
+    const idx = t < 0.34 ? 0 : t < 0.67 ? 1 : 2;
+    applyCaptureStep(idx, t);
+  }
+
+  if (captureTrack && !reducedMotion && hasGSAP && window.innerWidth > 820) {
+    window.ScrollTrigger.create({
+      trigger: captureTrack,
+      start: 'top top',
+      end: 'bottom bottom',
+      scrub: true,
+      onUpdate: (self) => applyCaptureProgress(self.progress),
+    });
+    applyCaptureProgress(0);
+  } else {
+    // On mobile / reduced-motion, start on the solved result & let taps switch steps
+    applyCaptureStep(2, 1);
+  }
+
+  const capProgressTargets = [0.10, 0.50, 0.90];
+  capJumpBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.capJump);
+      if (reducedMotion || !captureTrack || !hasGSAP || window.innerWidth <= 820) {
+        applyCaptureStep(idx, (idx + 1) / 3);
+        return;
+      }
+      const rect = captureTrack.getBoundingClientRect();
+      const top = window.scrollY + rect.top;
+      const travel = Math.max(1, captureTrack.offsetHeight - window.innerHeight);
+      window.scrollTo({ top: top + travel * capProgressTargets[idx], behavior: 'smooth' });
+    });
+  });
+
+  /* ------------------------------------------------------------------------
+     4. Section 3: Dos Modos. Un Solo Dispositivo (#modos)
      ------------------------------------------------------------------------ */
   const modesTrack = document.getElementById('modos');
   const modeImgAdv = document.getElementById('modeImgAdv');
@@ -162,7 +248,7 @@
 
     if (modesPhaseLabel) {
       if (isPulsing) modesPhaseLabel.textContent = 'PULSANDO MODE';
-      else modesPhaseLabel.textContent = isAdv ? 'MODO AVANZADO' : 'MODO CIENTÍFICO';
+      else modesPhaseLabel.textContent = isAdv ? 'MODO INTELIGENTE' : 'MODO CIENTÍFICO';
     }
 
     if (modeCardSci && modeCardAdv) {
@@ -199,15 +285,14 @@
     const rect = modesTrack.getBoundingClientRect();
     const trackTop = window.scrollY + rect.top;
     const travel = Math.max(1, modesTrack.offsetHeight - window.innerHeight);
-    const targetY = trackTop + travel * (isAdv ? 0.85 : 0.08);
-    window.scrollTo({ top: targetY, behavior: 'smooth' });
+    window.scrollTo({ top: trackTop + travel * (isAdv ? 0.85 : 0.08), behavior: 'smooth' });
   }
 
   if (modeBtnSci) modeBtnSci.addEventListener('click', () => jumpToMode('scientific'));
   if (modeBtnAdv) modeBtnAdv.addEventListener('click', () => jumpToMode('advanced'));
 
   /* ------------------------------------------------------------------------
-     4. Asistente IA — 6-Stage Sticky Scroll + Bounded Zoom + In-Screen Scroll
+     5. Section 4: AI Assistant 5-Stage Bounded-Zoom + In-Screen Scroll
      ------------------------------------------------------------------------ */
   const aiTrack = document.getElementById('asistente-ia');
   const aiDeviceRig = document.getElementById('aiDeviceRig');
@@ -227,28 +312,11 @@
   const vsScrollContent = document.getElementById('vsScrollContent');
   const vsControlsLeft = document.getElementById('vsControlsLeft');
   const vsPageCount = document.getElementById('vsPageCount');
-  const vsFollowupTag = document.getElementById('vsFollowupTag');
-  const vsFollowupQ = document.getElementById('vsFollowupQ');
-  const vsFollowupA = document.getElementById('vsFollowupA');
 
   const queryFull = 'Calcula el pH de una solución de HCl 0,025 M';
   const kbdKeys = vsKbd ? Array.from(vsKbd.querySelectorAll('[data-k]')) : [];
   let lastPressedKeyEl = null;
   let activeAiStage = -1;
-  let replyVariantIndex = 0;
-
-  const replyVariants = [
-    {
-      tag: 'CONTINUAR CONVERSACIÓN',
-      q: '› ¿Y cuál es el pOH a 25 °C?',
-      a: 'pOH = 14 − 1,60 = <strong>12,40</strong>',
-    },
-    {
-      tag: 'CONTINUAR CONVERSACIÓN',
-      q: '› ¿Cuál es la concentración [OH⁻]?',
-      a: '[OH⁻] = 10⁻¹²·⁴⁰ ≈ <strong>4,0 × 10⁻¹³ M</strong>',
-    },
-  ];
 
   function setScreenView(activeEl) {
     [vsViewMenu, vsViewKeyboard, vsViewProcessing, vsViewResponse].forEach((v) => {
@@ -281,8 +349,7 @@
       if (i === idx && window.innerWidth <= 820) {
         const list = li.parentElement;
         if (list) {
-          const targetLeft = Math.max(0, li.offsetLeft - 16);
-          list.scrollTo({ left: targetLeft, behavior: 'smooth' });
+          list.scrollTo({ left: Math.max(0, li.offsetLeft - 16), behavior: 'smooth' });
         }
       }
     });
@@ -301,94 +368,70 @@
   function applyAiProgress(p) {
     const t = clamp(p);
 
-    // Bounded progressive zoom toward screen (hard cap so chassis stays framed)
+    // Bounded progressive zoom toward screen (hard cap keeps chassis framed)
     if (aiDeviceRig) {
       if (reducedMotion) {
         aiDeviceRig.style.transform = 'none';
       } else {
         const isMobile = window.innerWidth <= 820;
-        const maxScale = isMobile ? 1.22 : 1.46;
-        const zoomT = easeOutCubic(clamp((t - 0.10) / 0.28));
+        const maxScale = isMobile ? 1.20 : 1.44;
+        const zoomT = easeOutCubic(clamp((t - 0.12) / 0.30));
         const scale = 1 + (maxScale - 1) * zoomT;
         const shiftY = (isMobile ? 2 : 5) * zoomT;
         aiDeviceRig.style.transform = `translate3d(0, ${shiftY.toFixed(2)}%, 0) scale(${scale.toFixed(4)})`;
       }
     }
 
-    // 6-stage screen state machine
-    if (t < 0.15) {
-      // Stage 1: Assistant menu
+    if (t < 0.18) {
       setActiveStepIndex(0);
       setScreenView(vsViewMenu);
-      const focusWrite = t >= 0.075;
+      const focusWrite = t >= 0.09;
       if (vsTilePhoto) vsTilePhoto.classList.toggle('is-selected', !focusWrite);
       if (vsTileWrite) vsTileWrite.classList.toggle('is-selected', focusWrite);
       setBottomControls(
         '<span class="vs-key">&larr; &rarr;</span> Navegar <span class="vs-sep">|</span> <span class="vs-key">=</span> Abrir <span class="vs-sep">|</span> <span class="vs-key">MODE</span> Volver',
         ''
       );
-    } else if (t < 0.35) {
-      // Stage 2: Virtual keyboard typing
+    } else if (t < 0.42) {
       setActiveStepIndex(1);
       setScreenView(vsViewKeyboard);
-      const kt = clamp((t - 0.15) / 0.175);
+      const kt = clamp((t - 0.18) / 0.21);
       const count = Math.round(kt * queryFull.length);
       const typed = queryFull.slice(0, count);
       if (vsTypedText) vsTypedText.textContent = typed;
-      const pressSend = t >= 0.328;
-      highlightKbdChar(count > 0 ? typed[count - 1] : '', pressSend);
+      highlightKbdChar(count > 0 ? typed[count - 1] : '', t >= 0.395);
       setBottomControls(
         '<span class="vs-key">&uarr;&darr;&larr;&rarr;</span> Tecla <span class="vs-sep">|</span> <span class="vs-key">=</span> Escribir <span class="vs-sep">|</span> <span class="vs-key">MODE</span> Volver',
         ''
       );
-    } else if (t < 0.49) {
-      // Stage 3: Processing query
+    } else if (t < 0.58) {
       setActiveStepIndex(2);
       setScreenView(vsViewProcessing);
-      const pt = clamp((t - 0.35) / 0.14);
+      const pt = clamp((t - 0.42) / 0.16);
       if (vsProcFill) vsProcFill.style.width = `${(15 + pt * 85).toFixed(1)}%`;
       setBottomControls('<span class="vs-key">MODE</span> Cancelar', '');
-    } else {
-      // Stages 4, 5 & 6: 3 exact screen-height pages scrolling strictly inside physical screen
+    } else if (t < 0.77) {
+      setActiveStepIndex(3);
       setScreenView(vsViewResponse);
-
-      if (t < 0.65) {
-        // Stage 4: Direct result (Slide 1 -> 0%)
-        setActiveStepIndex(3);
-        if (vsScrollContent) vsScrollContent.style.transform = 'translate3d(0, 0%, 0)';
-        setBottomControls(
-          '<span class="vs-key">&darr;</span> Ver desarrollo <span class="vs-sep">|</span> <span class="vs-key">MODE</span> Volver',
-          '01/03'
-        );
-      } else if (t < 0.85) {
-        // Stage 5: Step-by-step development scrolling smoothly from 0% -> -100%
-        setActiveStepIndex(4);
-        const st = easeOutCubic(clamp((t - 0.65) / 0.11));
-        const pct = -(st * 100);
-        if (vsScrollContent) {
-          vsScrollContent.style.transform = `translate3d(0, ${pct.toFixed(2)}%, 0)`;
-        }
-        setBottomControls(
-          '<span class="vs-key">&uarr;&darr;</span> Desplazar <span class="vs-sep">|</span> <span class="vs-key">MODE</span> Volver',
-          '02/03'
-        );
-      } else {
-        // Stage 6: Conversation continuation + Responder / Fotografiar / Opciones (-100% -> -200%)
-        setActiveStepIndex(5);
-        const ct = easeOutCubic(clamp((t - 0.85) / 0.08));
-        const pct = -(100 + ct * 100);
-        if (vsScrollContent) {
-          vsScrollContent.style.transform = `translate3d(0, ${pct.toFixed(2)}%, 0)`;
-        }
-        setBottomControls(
-          '<span class="vs-key">&larr;&rarr;</span> Acción <span class="vs-sep">|</span> <span class="vs-key">=</span> Abrir <span class="vs-sep">|</span> <span class="vs-key">MODE</span> Volver',
-          '03/03'
-        );
+      if (vsScrollContent) vsScrollContent.style.transform = 'translate3d(0, 0%, 0)';
+      setBottomControls(
+        '<span class="vs-key">&darr;</span> Ver desarrollo <span class="vs-sep">|</span> <span class="vs-key">MODE</span> Volver',
+        '01/02'
+      );
+    } else {
+      setActiveStepIndex(4);
+      setScreenView(vsViewResponse);
+      const st = easeOutCubic(clamp((t - 0.77) / 0.14));
+      if (vsScrollContent) {
+        vsScrollContent.style.transform = `translate3d(0, ${-(st * 100).toFixed(2)}%, 0)`;
       }
+      setBottomControls(
+        '<span class="vs-key">&uarr;&darr;</span> Desplazar <span class="vs-sep">|</span> <span class="vs-key">MODE</span> Volver',
+        '02/02'
+      );
     }
   }
 
-  // ScrollTrigger binding for AI 6-stage sticky choreography
   if (aiTrack && !reducedMotion && hasGSAP) {
     window.ScrollTrigger.create({
       trigger: aiTrack,
@@ -399,12 +442,10 @@
     });
     applyAiProgress(0);
   } else {
-    // Reduced-motion default: show result ready & allow step button clicking
-    applyAiProgress(0.56);
+    applyAiProgress(0.66);
   }
 
-  // Click any of the 6 step items to jump directly to that stage
-  const stageProgressTargets = [0.06, 0.29, 0.42, 0.56, 0.76, 0.96];
+  const stageProgressTargets = [0.08, 0.34, 0.50, 0.66, 0.94];
   aiJumpBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       const idx = Number(btn.dataset.jumpStep);
@@ -414,77 +455,77 @@
         return;
       }
       const rect = aiTrack.getBoundingClientRect();
-      const trackTop = window.scrollY + rect.top;
+      const top = window.scrollY + rect.top;
       const travel = Math.max(1, aiTrack.offsetHeight - window.innerHeight);
-      window.scrollTo({ top: trackTop + travel * targetP, behavior: 'smooth' });
+      window.scrollTo({ top: top + travel * targetP, behavior: 'smooth' });
     });
   });
 
-  // Interactive Stage 6 Actions: Responder, Fotografiar, Opciones
-  const actionButtons = Array.from(document.querySelectorAll('[data-ai-action]'));
+  /* ------------------------------------------------------------------------
+     6. Section 5: Interactive Conversation Continuity (#conversacion)
+     ------------------------------------------------------------------------ */
+  const convTriggers = Array.from(document.querySelectorAll('[data-conv]'));
+  const convTag = document.getElementById('convTag');
+  const convQ = document.getElementById('convQ');
+  const convA = document.getElementById('convA');
+  const convCounter = document.getElementById('convCounter');
 
-  function triggerAiAction(actionName) {
-    actionButtons.forEach((btn) => {
-      const match = btn.dataset.aiAction === actionName;
-      if (btn.classList.contains('action-pill')) btn.classList.toggle('is-active', match);
-      if (btn.classList.contains('vs-act-chip')) btn.classList.toggle('is-focused', match);
-    });
+  const convStates = {
+    reply: {
+      tag: 'CONTINUAR CONVERSACIÓN',
+      q: '› ¿Y cuál es el pOH a 25 °C?',
+      a: 'pOH = 14 − 1,60 = <strong>12,40</strong>',
+      chip: 'reply',
+      counter: '03/03',
+    },
+    method: {
+      tag: 'OTRO PROCEDIMIENTO',
+      q: '› Calcula la concentración [OH⁻] en equilibrio',
+      a: '[OH⁻] = 10⁻¹²·⁴⁰ ≈ <strong>4,0 × 10⁻¹³ M</strong>',
+      chip: 'reply',
+      counter: '04/04',
+    },
+    photo: {
+      tag: 'NUEVA FOTOGRAFÍA · EN CONTEXTO',
+      q: 'Plano inclinado 30°, m = 5 kg, μₖ = 0,2',
+      a: 'Resultado inmediato: <strong>a ≈ 3,20 m/s²</strong>',
+      chip: 'photo',
+      counter: '01/05',
+    },
+    options: {
+      tag: 'OPCIONES DE SESIÓN',
+      q: '• Guardar en Notas   • Copiar resultado',
+      a: '• <strong>Abrir historial</strong>   • Nueva consulta',
+      chip: 'options',
+      counter: 'MENÚ',
+    },
+  };
 
-    if (actionName === 'reply') {
-      const v = replyVariants[replyVariantIndex % replyVariants.length];
-      replyVariantIndex += 1;
-      if (vsFollowupTag) vsFollowupTag.textContent = v.tag;
-      if (vsFollowupQ) vsFollowupQ.textContent = v.q;
-      if (vsFollowupA) vsFollowupA.innerHTML = v.a;
-    } else if (actionName === 'photo') {
-      if (vsFollowupTag) vsFollowupTag.textContent = 'CÁMARA INTEGRADA';
-      if (vsFollowupQ) vsFollowupQ.textContent = 'Lista para capturar una ecuación o enunciado.';
-      if (vsFollowupA) vsFollowupA.innerHTML = 'Sin transcribir. Mira el ejemplo en <strong>Una fotografía &darr;</strong>';
-    } else if (actionName === 'options') {
-      if (vsFollowupTag) vsFollowupTag.textContent = 'OPCIONES DE RESPUESTA';
-      if (vsFollowupQ) vsFollowupQ.textContent = '• Guardar en Notas   • Copiar pH = 1,60';
-      if (vsFollowupA) vsFollowupA.innerHTML = '• <strong>Nueva consulta</strong>   • Limpiar historial';
-    }
+  function setConvState(key) {
+    const st = convStates[key] || convStates.reply;
+    if (convTag) convTag.textContent = st.tag;
+    if (convQ) convQ.textContent = st.q;
+    if (convA) convA.innerHTML = st.a;
+    if (convCounter) convCounter.textContent = st.counter;
 
-    // Ensure the user sees Stage 6 inside the screen
-    if (activeAiStage !== 5) {
-      if (reducedMotion || !aiTrack || !hasGSAP) {
-        applyAiProgress(0.96);
-      } else {
-        const rect = aiTrack.getBoundingClientRect();
-        const trackTop = window.scrollY + rect.top;
-        const travel = Math.max(1, aiTrack.offsetHeight - window.innerHeight);
-        window.scrollTo({ top: trackTop + travel * 0.96, behavior: 'smooth' });
+    convTriggers.forEach((btn) => {
+      const k = btn.dataset.conv;
+      if (btn.classList.contains('conv-btn')) {
+        const active = k === key;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-selected', String(active));
+      } else if (btn.classList.contains('vs-act-chip')) {
+        btn.classList.toggle('is-focused', k === st.chip);
       }
-    }
+    });
   }
 
-  actionButtons.forEach((btn) => {
-    btn.addEventListener('click', () => triggerAiAction(btn.dataset.aiAction));
+  convTriggers.forEach((btn) => {
+    btn.addEventListener('click', () => setConvState(btn.dataset.conv));
   });
 
   /* ------------------------------------------------------------------------
-     5. Asistencia Visual — Interactive Physics Verification Tabs
-     ------------------------------------------------------------------------ */
-  const physicsTabs = Array.from(document.querySelectorAll('.physics-tab'));
-  const physicsPanes = Array.from(document.querySelectorAll('.physics-pane'));
-
-  physicsTabs.forEach((tab) => {
-    tab.addEventListener('click', () => {
-      const key = tab.dataset.physics;
-      physicsTabs.forEach((t) => {
-        const active = t === tab;
-        t.classList.toggle('is-active', active);
-        t.setAttribute('aria-selected', String(active));
-      });
-      physicsPanes.forEach((pane) => {
-        pane.classList.toggle('is-active', pane.dataset.physicsPane === key);
-      });
-    });
-  });
-
-  /* ------------------------------------------------------------------------
-     6. Gráficos Matemáticos — Scroll-Synced + Interactive f(x) = x² − 4
+     7. Section 6: Interactive Scroll-Driven Math Graph f(x) = x² − 4
      ------------------------------------------------------------------------ */
   const graphTrack = document.getElementById('graficos');
   const svgGrid = document.getElementById('svgGrid');
@@ -516,7 +557,7 @@
 
   const SVG_W = 420;
   const SVG_H = 120;
-  let graphZoom = 1.0; // 1.0 = default domain x in [-5.8, 5.8], y in [-5.4, 3.6]
+  let graphZoom = 1.0;
   let graphScrollProgress = reducedMotion || window.innerWidth <= 820 ? 1 : 0;
   let userInteractedTrace = false;
   let curveTotalLength = 300;
@@ -539,23 +580,17 @@
     const yMax = 3.2 / graphZoom;
     const yMin = -5.6 / graphZoom;
 
-    // 1. Cartesian Grid
     let gridMarkup = '';
-    const minGX = Math.ceil(-halfX);
-    const maxGX = Math.floor(halfX);
-    for (let gx = minGX; gx <= maxGX; gx++) {
+    for (let gx = Math.ceil(-halfX); gx <= Math.floor(halfX); gx++) {
       const px = toSvgX(gx).toFixed(1);
       gridMarkup += `<line x1="${px}" y1="0" x2="${px}" y2="${SVG_H}"/>`;
     }
-    const minGY = Math.ceil(yMin);
-    const maxGY = Math.floor(yMax);
-    for (let gy = minGY; gy <= maxGY; gy++) {
+    for (let gy = Math.ceil(yMin); gy <= Math.floor(yMax); gy++) {
       const py = toSvgY(gy).toFixed(1);
       gridMarkup += `<line x1="0" y1="${py}" x2="${SVG_W}" y2="${py}"/>`;
     }
     svgGrid.innerHTML = gridMarkup;
 
-    // 2. X & Y Axes with crisp arrowheads
     const x0 = toSvgX(0);
     const y0 = toSvgY(0);
     svgAxes.innerHTML = `
@@ -572,22 +607,18 @@
       svgSymmetry.setAttribute('x2', x0.toFixed(1));
     }
 
-    // 3. Parabola path f(x) = x² - 4
     const maxPlotX = Math.min(halfX, Math.sqrt(yMax + 4.4));
     const samples = 110;
     let d = '';
     for (let i = 0; i <= samples; i++) {
       const x = -maxPlotX + (2 * maxPlotX * i) / samples;
       const y = x * x - 4;
-      const sx = toSvgX(x).toFixed(2);
-      const sy = toSvgY(y).toFixed(2);
-      d += (i === 0 ? 'M' : 'L') + sx + ' ' + sy + ' ';
+      d += (i === 0 ? 'M' : 'L') + toSvgX(x).toFixed(2) + ' ' + toSvgY(y).toFixed(2) + ' ';
     }
     svgCurve.setAttribute('d', d.trim());
     curveTotalLength = svgCurve.getTotalLength ? svgCurve.getTotalLength() : 320;
     svgCurve.style.strokeDasharray = `${curveTotalLength}`;
 
-    // 4. Key Points: Roots (-2, 0), (2, 0) & Vertex (0, -4)
     const rLx = toSvgX(-2);
     const rRx = toSvgX(2);
     const rY = toSvgY(0);
@@ -623,9 +654,7 @@
     const rootsT = clamp((graphScrollProgress - 0.62) / 0.16);
     const vertexT = clamp((graphScrollProgress - 0.78) / 0.16);
 
-    if (svgCurve) {
-      svgCurve.style.strokeDashoffset = (curveTotalLength * (1 - drawT)).toFixed(2);
-    }
+    if (svgCurve) svgCurve.style.strokeDashoffset = (curveTotalLength * (1 - drawT)).toFixed(2);
     if (svgRoots) svgRoots.setAttribute('opacity', rootsT.toFixed(3));
     if (svgVertex) svgVertex.setAttribute('opacity', vertexT.toFixed(3));
     if (svgSymmetry) svgSymmetry.setAttribute('opacity', (vertexT * 0.75).toFixed(3));
@@ -635,8 +664,7 @@
     if (mathStatVertex) mathStatVertex.classList.toggle('is-lit', vertexT > 0.4);
 
     if (svgTrace) {
-      const showTrace = userInteractedTrace || vertexT > 0.75;
-      svgTrace.setAttribute('opacity', showTrace ? '1' : '0');
+      svgTrace.setAttribute('opacity', userInteractedTrace || vertexT > 0.75 ? '1' : '0');
     }
   }
 
@@ -718,7 +746,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     7. Waitlist / Development Updates Form
+     8. Waitlist Form
      ------------------------------------------------------------------------ */
   const waitlistForm = document.getElementById('waitlistForm');
   const waitlistEmail = document.getElementById('waitlistEmail');
@@ -732,7 +760,7 @@
 
       waitlistFeedback.classList.remove('is-success', 'is-error');
       if (!valid) {
-        waitlistFeedback.textContent = 'Ingresa un correo electrónico válido para recibir novedades de VEC-01.';
+        waitlistFeedback.textContent = 'Ingresa un correo electrónico válido para solicitar acceso anticipado.';
         waitlistFeedback.classList.add('is-error');
         waitlistEmail.focus();
         return;
@@ -740,9 +768,7 @@
 
       try {
         localStorage.setItem('vector_vec01_updates_email', email);
-      } catch (_) {
-        // Ignore storage restrictions
-      }
+      } catch (_) {}
 
       waitlistFeedback.textContent = `¡Listo! Guardamos ${email} en este navegador para avisarte de novedades y acceso anticipado a VECTOR VEC-01.`;
       waitlistFeedback.classList.add('is-success');
@@ -751,7 +777,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     8. Resize Recalculation
+     9. Resize Recalculation
      ------------------------------------------------------------------------ */
   let resizeTimer = null;
   window.addEventListener(
