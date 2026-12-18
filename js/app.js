@@ -1,6 +1,6 @@
 /* ==========================================================================
    VECTOR VEC-01 — Deep Field Labs
-   Commercial Scroll-Driven Storytelling & Interactive Hardware Demos
+   Silky Scroll Architecture (Lenis + GSAP ScrollTrigger + GPU Transforms)
    ========================================================================== */
 
 (function () {
@@ -15,6 +15,64 @@
 
   const clamp = (v, min = 0, max = 1) => Math.max(min, Math.min(max, v));
   const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+  const isDesktopSticky = () => !reducedMotion && hasGSAP && window.innerWidth > 820;
+
+  /* ------------------------------------------------------------------------
+     0. Smooth Inertia Scroll (Lenis synced to GSAP ticker)
+     ------------------------------------------------------------------------ */
+  let lenis = null;
+
+  if (!reducedMotion && typeof window.Lenis !== 'undefined') {
+    lenis = new window.Lenis({
+      duration: 1.05,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smoothWheel: true,
+      wheelMultiplier: 0.95,
+      syncTouch: false,
+    });
+
+    if (hasGSAP) {
+      lenis.on('scroll', window.ScrollTrigger.update);
+      window.gsap.ticker.add((time) => {
+        lenis.raf(time * 1000);
+      });
+      window.gsap.ticker.lagSmoothing(0);
+    } else {
+      const raf = (time) => {
+        lenis.raf(time);
+        requestAnimationFrame(raf);
+      };
+      requestAnimationFrame(raf);
+    }
+  }
+
+  function smoothScrollTo(targetOrY, offset = 0) {
+    if (lenis) {
+      lenis.scrollTo(targetOrY, { offset, duration: 1.05 });
+      return;
+    }
+    let y = 0;
+    if (typeof targetOrY === 'number') {
+      y = targetOrY + offset;
+    } else if (targetOrY instanceof Element) {
+      y = window.scrollY + targetOrY.getBoundingClientRect().top + offset;
+    }
+    window.scrollTo({ top: Math.max(0, y), behavior: reducedMotion ? 'auto' : 'smooth' });
+  }
+
+  // Delegate in-page anchor navigation cleanly through Lenis/smoothScrollTo
+  document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
+    anchor.addEventListener('click', (e) => {
+      const href = anchor.getAttribute('href');
+      if (!href || href === '#') return;
+      const target = document.querySelector(href);
+      if (!target) return;
+      e.preventDefault();
+      const isStickyTarget =
+        (target.id === 'modos' || target.id === 'asistente-ia') && isDesktopSticky();
+      smoothScrollTo(target, isStickyTarget ? 0 : -48);
+    });
+  });
 
   /* ------------------------------------------------------------------------
      1. Mobile Menu & Active Navigation
@@ -90,21 +148,21 @@
     });
 
     gsap.to('#heroDualStage', {
-      y: -32,
+      y: -28,
       ease: 'none',
       scrollTrigger: {
         trigger: '#hero',
         start: 'top top',
         end: 'bottom top',
-        scrub: true,
+        scrub: 0.65,
       },
     });
 
     gsap.utils.toArray('.reveal-up').forEach((el) => {
       gsap.from(el, {
-        y: 26,
+        y: 24,
         opacity: 0,
-        duration: 0.78,
+        duration: 0.72,
         ease: 'power2.out',
         clearProps: 'transform,opacity',
         scrollTrigger: {
@@ -118,15 +176,15 @@
     gsap.utils.toArray('.parallax-img').forEach((img) => {
       gsap.fromTo(
         img,
-        { yPercent: -4 },
+        { yPercent: -3.5 },
         {
-          yPercent: 4,
+          yPercent: 3.5,
           ease: 'none',
           scrollTrigger: {
             trigger: img.parentElement,
             start: 'top bottom',
             end: 'bottom top',
-            scrub: true,
+            scrub: 0.65,
           },
         }
       );
@@ -134,7 +192,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     3. Section 2: Animated Capture -> Process -> Solve Choreography (#captura)
+     3. Section 2: Capture -> Process -> Solve (Direct Interactive + Autoplay)
      ------------------------------------------------------------------------ */
   const captureTrack = document.getElementById('captura');
   const capImgs = [
@@ -149,9 +207,12 @@
   const capPhaseLabel = document.getElementById('capturePhaseLabel');
 
   const capPhaseLabels = ['01 · CAPTURA', '02 · PROCESA', '03 · RESUELVE'];
+  const capFractions = [0.333, 0.667, 1.0];
   let activeCapStep = -1;
+  let capTimer = null;
+  let capManualLock = false;
 
-  function applyCaptureStep(stepIndex, progressFraction) {
+  function applyCaptureStep(stepIndex) {
     const idx = clamp(stepIndex, 0, 2);
     if (idx !== activeCapStep) {
       activeCapStep = idx;
@@ -162,48 +223,59 @@
       if (capScanline) capScanline.classList.toggle('is-scanning', idx === 1);
       if (capPhaseLabel) capPhaseLabel.textContent = capPhaseLabels[idx];
     }
-    if (capProgressFill && typeof progressFraction === 'number') {
-      capProgressFill.style.width = `${(clamp(progressFraction) * 100).toFixed(1)}%`;
+    if (capProgressFill) {
+      capProgressFill.style.transform = `scaleX(${capFractions[idx].toFixed(3)})`;
     }
   }
 
-  function applyCaptureProgress(p) {
-    const t = clamp(p);
-    const idx = t < 0.34 ? 0 : t < 0.67 ? 1 : 2;
-    applyCaptureStep(idx, t);
+  function startCaptureLoop() {
+    if (reducedMotion || capManualLock || capTimer) return;
+    capTimer = window.setInterval(() => {
+      if (capManualLock) return;
+      applyCaptureStep((activeCapStep + 1) % 3);
+    }, 3100);
   }
 
-  if (captureTrack && !reducedMotion && hasGSAP && window.innerWidth > 820) {
-    window.ScrollTrigger.create({
-      trigger: captureTrack,
-      start: 'top top',
-      end: 'bottom bottom',
-      scrub: true,
-      onUpdate: (self) => applyCaptureProgress(self.progress),
-    });
-    applyCaptureProgress(0);
+  function stopCaptureLoop() {
+    if (capTimer) {
+      window.clearInterval(capTimer);
+      capTimer = null;
+    }
+  }
+
+  if (reducedMotion) {
+    applyCaptureStep(2);
   } else {
-    // On mobile / reduced-motion, start on the solved result & let taps switch steps
-    applyCaptureStep(2, 1);
+    applyCaptureStep(0);
+    if (captureTrack && 'IntersectionObserver' in window) {
+      const capObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (entry.isIntersecting) {
+              startCaptureLoop();
+            } else {
+              stopCaptureLoop();
+            }
+          });
+        },
+        { threshold: 0.35 }
+      );
+      capObserver.observe(captureTrack);
+    }
   }
 
-  const capProgressTargets = [0.10, 0.50, 0.90];
   capJumpBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
-      const idx = Number(btn.dataset.capJump);
-      if (reducedMotion || !captureTrack || !hasGSAP || window.innerWidth <= 820) {
-        applyCaptureStep(idx, (idx + 1) / 3);
-        return;
-      }
-      const rect = captureTrack.getBoundingClientRect();
-      const top = window.scrollY + rect.top;
-      const travel = Math.max(1, captureTrack.offsetHeight - window.innerHeight);
-      window.scrollTo({ top: top + travel * capProgressTargets[idx], behavior: 'smooth' });
+      capManualLock = true;
+      stopCaptureLoop();
+      applyCaptureStep(Number(btn.dataset.capJump));
     });
   });
 
   /* ------------------------------------------------------------------------
      4. Section 3: Dos Modos. Un Solo Dispositivo (#modos)
+        Desktop (>820px): Agile 165vh sticky with damped lerp smoothing
+        Mobile (<=820px): Natural section with instant interactive toggle
      ------------------------------------------------------------------------ */
   const modesTrack = document.getElementById('modos');
   const modeImgAdv = document.getElementById('modeImgAdv');
@@ -215,15 +287,19 @@
   const modesProgressFill = document.getElementById('modesProgressFill');
   const modesPhaseLabel = document.getElementById('modesPhaseLabel');
 
+  let modesTarget = 0;
+  let modesCurrent = 0;
+  let modesStickyActive = false;
+
   function applyModesProgress(p) {
     const t = clamp(p);
-    const fade = clamp((t - 0.36) / 0.24);
-    const isAdv = t >= 0.48;
-    const isPulsing = t >= 0.30 && t <= 0.54;
+    const fade = clamp((t - 0.32) / 0.28);
+    const isAdv = t >= 0.46;
+    const isPulsing = t >= 0.26 && t <= 0.54;
 
     if (modeImgAdv) modeImgAdv.style.opacity = fade.toFixed(4);
     if (modeKeyPulse) modeKeyPulse.classList.toggle('is-pulsing', isPulsing);
-    if (modesProgressFill) modesProgressFill.style.width = `${(t * 100).toFixed(1)}%`;
+    if (modesProgressFill) modesProgressFill.style.transform = `scaleX(${t.toFixed(4)})`;
 
     if (modesPhaseLabel) {
       if (isPulsing) modesPhaseLabel.textContent = 'PULSANDO MODE';
@@ -243,28 +319,18 @@
     }
   }
 
-  if (modesTrack && !reducedMotion && hasGSAP) {
-    window.ScrollTrigger.create({
-      trigger: modesTrack,
-      start: 'top top',
-      end: 'bottom bottom',
-      scrub: true,
-      onUpdate: (self) => applyModesProgress(self.progress),
-    });
-  } else {
-    applyModesProgress(0);
-  }
-
   function jumpToMode(targetMode) {
     const isAdv = targetMode === 'advanced';
-    if (reducedMotion || !modesTrack || !hasGSAP) {
-      applyModesProgress(isAdv ? 1 : 0);
+    if (!modesStickyActive || !modesTrack) {
+      modesTarget = isAdv ? 1 : 0;
+      modesCurrent = modesTarget;
+      applyModesProgress(modesTarget);
       return;
     }
     const rect = modesTrack.getBoundingClientRect();
     const trackTop = window.scrollY + rect.top;
     const travel = Math.max(1, modesTrack.offsetHeight - window.innerHeight);
-    window.scrollTo({ top: trackTop + travel * (isAdv ? 0.85 : 0.08), behavior: 'smooth' });
+    smoothScrollTo(trackTop + travel * (isAdv ? 0.88 : 0.06));
   }
 
   if (modeBtnSci) modeBtnSci.addEventListener('click', () => jumpToMode('scientific'));
@@ -272,6 +338,8 @@
 
   /* ------------------------------------------------------------------------
      5. Section 4: AI Assistant 5-Stage Bounded-Zoom + In-Screen Scroll
+        Desktop (>820px): Agile 270vh sticky with damped lerp smoothing
+        Mobile (<=820px): Natural flow with 5 interactive animated stage pills
      ------------------------------------------------------------------------ */
   const aiTrack = document.getElementById('asistente-ia');
   const aiDeviceRig = document.getElementById('aiDeviceRig');
@@ -296,6 +364,10 @@
   const kbdKeys = vsKbd ? Array.from(vsKbd.querySelectorAll('[data-k]')) : [];
   let lastPressedKeyEl = null;
   let activeAiStage = -1;
+  let aiTarget = 0;
+  let aiCurrent = 0;
+  let aiStickyActive = false;
+  let aiMobileTween = null;
 
   function setScreenView(activeEl) {
     [vsViewMenu, vsViewKeyboard, vsViewProcessing, vsViewResponse].forEach((v) => {
@@ -347,16 +419,15 @@
   function applyAiProgress(p) {
     const t = clamp(p);
 
-    // Bounded progressive zoom toward screen (hard cap keeps chassis framed)
+    // Bounded progressive zoom toward screen on desktop sticky; flat & legible on mobile
     if (aiDeviceRig) {
-      if (reducedMotion) {
+      if (reducedMotion || !aiStickyActive) {
         aiDeviceRig.style.transform = 'none';
       } else {
-        const isMobile = window.innerWidth <= 820;
-        const maxScale = isMobile ? 1.20 : 1.44;
-        const zoomT = easeOutCubic(clamp((t - 0.12) / 0.30));
+        const maxScale = 1.44;
+        const zoomT = easeOutCubic(clamp((t - 0.10) / 0.28));
         const scale = 1 + (maxScale - 1) * zoomT;
-        const shiftY = (isMobile ? 2 : 5) * zoomT;
+        const shiftY = 5 * zoomT;
         aiDeviceRig.style.transform = `translate3d(0, ${shiftY.toFixed(2)}%, 0) scale(${scale.toFixed(4)})`;
       }
     }
@@ -387,7 +458,7 @@
       setActiveStepIndex(2);
       setScreenView(vsViewProcessing);
       const pt = clamp((t - 0.42) / 0.16);
-      if (vsProcFill) vsProcFill.style.width = `${(15 + pt * 85).toFixed(1)}%`;
+      if (vsProcFill) vsProcFill.style.transform = `scaleX(${(0.15 + pt * 0.85).toFixed(4)})`;
       setBottomControls('<span class="vs-key">MODE</span> Cancelar', '');
     } else if (t < 0.77) {
       setActiveStepIndex(3);
@@ -411,34 +482,104 @@
     }
   }
 
-  if (aiTrack && !reducedMotion && hasGSAP) {
-    window.ScrollTrigger.create({
-      trigger: aiTrack,
-      start: 'top top',
-      end: 'bottom bottom',
-      scrub: true,
-      onUpdate: (self) => applyAiProgress(self.progress),
-    });
-    applyAiProgress(0);
-  } else {
-    applyAiProgress(0.66);
-  }
-
-  const stageProgressTargets = [0.08, 0.34, 0.50, 0.66, 0.94];
+  const stageProgressTargets = [0.09, 0.36, 0.50, 0.66, 0.94];
   aiJumpBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       const idx = Number(btn.dataset.jumpStep);
       const targetP = stageProgressTargets[idx] ?? 0;
-      if (reducedMotion || !aiTrack || !hasGSAP) {
-        applyAiProgress(targetP);
+      if (!aiStickyActive || !aiTrack) {
+        if (aiMobileTween) aiMobileTween.kill();
+        if (hasGSAP && !reducedMotion && (idx === 1 || idx === 2 || idx === 4)) {
+          const fromP = idx === 1 ? 0.19 : idx === 2 ? 0.43 : 0.77;
+          const proxy = { p: fromP };
+          aiMobileTween = window.gsap.to(proxy, {
+            p: targetP,
+            duration: idx === 1 ? 1.15 : 0.65,
+            ease: 'power2.out',
+            onUpdate: () => applyAiProgress(proxy.p),
+          });
+        } else {
+          applyAiProgress(targetP);
+        }
         return;
       }
       const rect = aiTrack.getBoundingClientRect();
       const top = window.scrollY + rect.top;
       const travel = Math.max(1, aiTrack.offsetHeight - window.innerHeight);
-      window.scrollTo({ top: top + travel * targetP, behavior: 'smooth' });
+      smoothScrollTo(top + travel * targetP);
     });
   });
+
+  // Responsive Sticky Choreography via GSAP matchMedia (Desktop smooth lerp vs Mobile tap)
+  if (hasGSAP && !reducedMotion) {
+    const mm = window.gsap.matchMedia();
+
+    mm.add('(min-width: 821px)', () => {
+      modesStickyActive = Boolean(modesTrack);
+      aiStickyActive = Boolean(aiTrack);
+
+      const triggers = [];
+
+      if (modesTrack) {
+        triggers.push(
+          window.ScrollTrigger.create({
+            trigger: modesTrack,
+            start: 'top top',
+            end: 'bottom bottom',
+            onUpdate: (self) => {
+              modesTarget = self.progress;
+            },
+          })
+        );
+      }
+
+      if (aiTrack) {
+        triggers.push(
+          window.ScrollTrigger.create({
+            trigger: aiTrack,
+            start: 'top top',
+            end: 'bottom bottom',
+            onUpdate: (self) => {
+              aiTarget = self.progress;
+            },
+          })
+        );
+      }
+
+      const tickLerp = () => {
+        if (modesStickyActive && Math.abs(modesTarget - modesCurrent) > 0.0005) {
+          modesCurrent += (modesTarget - modesCurrent) * 0.14;
+          applyModesProgress(modesCurrent);
+        }
+        if (aiStickyActive && Math.abs(aiTarget - aiCurrent) > 0.0004) {
+          aiCurrent += (aiTarget - aiCurrent) * 0.14;
+          applyAiProgress(aiCurrent);
+        }
+      };
+
+      applyModesProgress(modesCurrent);
+      applyAiProgress(aiCurrent);
+      window.gsap.ticker.add(tickLerp);
+
+      return () => {
+        window.gsap.ticker.remove(tickLerp);
+        triggers.forEach((tr) => tr.kill());
+        modesStickyActive = false;
+        aiStickyActive = false;
+      };
+    });
+
+    mm.add('(max-width: 820px)', () => {
+      modesStickyActive = false;
+      aiStickyActive = false;
+      applyModesProgress(0);
+      applyAiProgress(0.66);
+      return () => {};
+    });
+  } else {
+    applyModesProgress(0);
+    applyAiProgress(0.66);
+  }
 
   /* ------------------------------------------------------------------------
      6. Section 5: Interactive Conversation Continuity (#conversacion)
@@ -504,7 +645,8 @@
   });
 
   /* ------------------------------------------------------------------------
-     7. Section 6: Interactive Scroll-Driven Math Graph f(x) = x² − 4
+     7. Section 6: Interactive Math Graph f(x) = x² − 4
+        Animates smoothly on viewport entry (zero sticky scroll trap)
      ------------------------------------------------------------------------ */
   const graphTrack = document.getElementById('graficos');
   const svgGrid = document.getElementById('svgGrid');
@@ -537,9 +679,10 @@
   const SVG_W = 420;
   const SVG_H = 120;
   let graphZoom = 1.0;
-  let graphScrollProgress = reducedMotion || window.innerWidth <= 820 ? 1 : 0;
+  let graphProgress = reducedMotion ? 1 : 0;
   let userInteractedTrace = false;
   let curveTotalLength = 300;
+  let graphAnimTween = null;
 
   function toSvgX(x) {
     const halfX = 5.8 / graphZoom;
@@ -623,15 +766,15 @@
       lblVertex.setAttribute('y', Math.min(SVG_H - 6, vY + 3).toFixed(1));
     }
 
-    applyGraphProgress(graphScrollProgress);
+    applyGraphProgress(graphProgress);
     updateTraceCursor(Number(graphTraceRange ? graphTraceRange.value : 0));
   }
 
   function applyGraphProgress(p) {
-    graphScrollProgress = clamp(p);
-    const drawT = easeOutCubic(clamp((graphScrollProgress - 0.08) / 0.56));
-    const rootsT = clamp((graphScrollProgress - 0.62) / 0.16);
-    const vertexT = clamp((graphScrollProgress - 0.78) / 0.16);
+    graphProgress = clamp(p);
+    const drawT = easeOutCubic(clamp((graphProgress - 0.04) / 0.56));
+    const rootsT = clamp((graphProgress - 0.58) / 0.20);
+    const vertexT = clamp((graphProgress - 0.76) / 0.20);
 
     if (svgCurve) svgCurve.style.strokeDashoffset = (curveTotalLength * (1 - drawT)).toFixed(2);
     if (svgRoots) svgRoots.setAttribute('opacity', rootsT.toFixed(3));
@@ -677,22 +820,35 @@
 
   buildParabolaGeometry();
 
-  if (graphTrack && !reducedMotion && hasGSAP && window.innerWidth > 820) {
+  if (graphTrack && !reducedMotion && hasGSAP) {
     window.ScrollTrigger.create({
       trigger: graphTrack,
-      start: 'top top',
-      end: 'bottom bottom',
-      scrub: true,
-      onUpdate: (self) => applyGraphProgress(self.progress),
+      start: 'top 72%',
+      once: true,
+      onEnter: () => {
+        if (graphProgress >= 1) return;
+        const proxy = { p: graphProgress };
+        graphAnimTween = window.gsap.to(proxy, {
+          p: 1,
+          duration: 1.55,
+          ease: 'power2.out',
+          onUpdate: () => applyGraphProgress(proxy.p),
+        });
+      },
     });
   } else {
     applyGraphProgress(1);
   }
 
+  function finishGraphImmediately() {
+    userInteractedTrace = true;
+    if (graphAnimTween) graphAnimTween.kill();
+    if (graphProgress < 1) applyGraphProgress(1);
+  }
+
   if (graphTraceRange) {
     graphTraceRange.addEventListener('input', (e) => {
-      userInteractedTrace = true;
-      if (graphScrollProgress < 1) applyGraphProgress(1);
+      finishGraphImmediately();
       updateTraceCursor(e.target.value);
     });
   }
@@ -700,8 +856,7 @@
   if (graphZoomIn) {
     graphZoomIn.addEventListener('click', () => {
       graphZoom = clamp(graphZoom + 0.2, 0.75, 1.55);
-      userInteractedTrace = true;
-      if (graphScrollProgress < 1) applyGraphProgress(1);
+      finishGraphImmediately();
       buildParabolaGeometry();
     });
   }
@@ -709,8 +864,7 @@
   if (graphZoomOut) {
     graphZoomOut.addEventListener('click', () => {
       graphZoom = clamp(graphZoom - 0.2, 0.75, 1.55);
-      userInteractedTrace = true;
-      if (graphScrollProgress < 1) applyGraphProgress(1);
+      finishGraphImmediately();
       buildParabolaGeometry();
     });
   }
@@ -718,6 +872,7 @@
   if (graphReset) {
     graphReset.addEventListener('click', () => {
       graphZoom = 1.0;
+      finishGraphImmediately();
       if (graphTraceRange) graphTraceRange.value = '0';
       buildParabolaGeometry();
       updateTraceCursor(0);
