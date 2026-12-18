@@ -79,39 +79,18 @@
       clearProps: 'transform',
     });
 
-    gsap.from('#heroUnitSci', {
+    // Ambos modos comparten escala y movimiento, incluso al hacer scroll.
+    gsap.from('.hero-dual-devices', {
       y: 34,
       opacity: 0,
       duration: 1.05,
       delay: 0.14,
       ease: 'power3.out',
-      clearProps: 'opacity',
+      clearProps: 'transform,opacity',
     });
 
-    gsap.from('#heroUnitAi', {
-      y: 44,
-      opacity: 0,
-      scale: 0.96,
-      duration: 1.15,
-      delay: 0.22,
-      ease: 'power3.out',
-      clearProps: 'opacity,scale',
-    });
-
-    // Subtle dual-depth parallax leaving Hero
-    gsap.to('#heroUnitSci', {
-      y: -26,
-      ease: 'none',
-      scrollTrigger: {
-        trigger: '#hero',
-        start: 'top top',
-        end: 'bottom top',
-        scrub: true,
-      },
-    });
-
-    gsap.to('#heroUnitAi', {
-      y: -52,
+    gsap.to('#heroDualStage', {
+      y: -32,
       ease: 'none',
       scrollTrigger: {
         trigger: '#hero',
